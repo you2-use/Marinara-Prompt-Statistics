@@ -2,13 +2,13 @@
 
 Marinara의 **프롬프트 구성** 창에서 요청의 원문과 토큰 통계를 확인하는 브라우저 확장입니다. 프롬프트를 프리셋, 사용자 지침, 캐릭터, 페르소나, 로어북, 기억, 최근 대화, 기타로 나누어 보여 줍니다.
 
-**확장 v1.0.2** · Marinara Engine v2.5.2에서 제작
+**확장 v1.1.0** · Marinara Engine v2.5.3에서 제작
 
 ## 설치 전 설정
 
 1. Marinara가 실행되는 컴퓨터의 `.env` 파일에 `ENABLE_EXTERNAL_EXTENSIONS=true`를 설정하고 Marinara를 다시 시작하세요. 서버를 다른 사람이 관리한다면 관리자에게 요청하세요.
 2. Marinara에서 **설정 → 고급(Advanced) → 위험 구역(Danger Zone)**을 열고 경고를 읽은 뒤 **타사 확장 가져오기 허용(Allow third-party extension imports)**을 켜세요.
-3. **설정 → Addons → External Extensions**가 표시되는지 확인하세요. [Marinara 외부 확장 설정 안내](https://github.com/Pasta-Devs/Marinara-Engine/blob/v2.5.2/docs/extending/personal-extensions.md#allow-third-party-imports)
+3. **설정 → Addons → External Extensions**가 표시되는지 확인하세요. [Marinara 외부 확장 설정 안내](https://github.com/Pasta-Devs/Marinara-Engine/blob/v2.5.3/docs/extending/personal-extensions.md#allow-third-party-imports)
 
 ## GitHub 확장 관리자로 설치
 
@@ -21,7 +21,7 @@ Marinara의 **프롬프트 구성** 창에서 요청의 원문과 토큰 통계�
 
 ## ZIP으로 직접 설치
 
-1. [v1.0.2 설치용 ZIP 다운로드](https://github.com/you2-use/Marinara-Prompt-Statistics/releases/download/v1.0.2/Prompt-Statistics.personal-extension.zip)
+1. [v1.1.0 설치용 ZIP 다운로드](https://github.com/you2-use/Marinara-Prompt-Statistics/releases/download/v1.1.0/Prompt-Statistics.personal-extension.zip)
 
 2. **설정 → Addons → External Extensions → 확장 파일 가져오기(Import Extension File)**에서 다운로드한 ZIP을 선택하세요. 압축을 풀 필요 없이 ZIP 그대로 가져옵니다.
 3. 확장의 코드와 **전체 페이지 접근** 권한을 검토한 뒤 **검토 및 실행(Review and Run)**을 누르세요.
@@ -36,13 +36,13 @@ Marinara의 **프롬프트 구성** 창에서 요청의 원문과 토큰 통계�
 ## 적용과 저장
 
 - **이번 스냅샷**에 적용한 분류와 나눈 구간은 현재 창에만 남습니다. 목록 하단의 **마지막 임시 변경 취소**로 최근 50회까지 되돌릴 수 있습니다.
-- 분류를 **이 채팅의 같은 경로·이름** 또는 **전체 채팅의 같은 경로·이름**에 적용하면 확장에 규칙이 저장됩니다. 같은 적용 범위와 항목의 기존 규칙은 새 분류로 바뀝니다. 같은 경로·이름을 쓰는 다른 프리셋에도 규칙이 적용될 수 있습니다. **설정** 탭에서 저장한 규칙을 삭제할 수 있습니다.
+- 분류를 **이 채팅의 같은 경로·이름** 또는 **전체 채팅의 같은 경로·이름**에 적용하면 확장에 규칙이 저장됩니다. 같은 적용 범위와 항목의 기존 규칙은 새 분류로 바뀝니다. 새로 저장한 규칙은 만들 때의 프리셋에만 적용됩니다. 프리셋을 확인하지 못한 창에서 만든 규칙과 이전 버전에서 저장한 규칙은 모든 프리셋에 적용됩니다. **설정** 탭에서 저장한 규칙을 삭제할 수 있습니다.
 - 그래프 팔레트도 확장에 저장됩니다. 분류 변경과 분할은 통계 표시만 바꾸며, 채팅·프롬프트·프리셋 원본은 그대로 유지됩니다.
 - 통계와 원문은 창을 처음 열었을 때의 내용을 표시합니다. 기본 탭의 현재 문맥이나 결정 테스트에서 다른 결과를 확인한 경우, 새 통계를 보려면 창을 닫았다 다시 여세요.
 
 ## 지원 범위와 권한
 
-- Marinara의 프롬프트 구성 창이 제공하는 텍스트를 분석합니다. 태그와 제목으로 분류하며, 역할극에서 분류가 모호하면 현재 연결된 캐릭터·페르소나·로어북·대화·프리셋 원문을 대조합니다. 중복이나 불일치가 있는 구간은 수동으로 분류할 수 있습니다.
+- Marinara의 프롬프트 구성 창이 제공하는 텍스트를 분석합니다. 태그와 제목으로 분류합니다. 역할극에서는 현재 프리셋의 섹션 구조도 참고하고, 분류가 모호하면 현재 연결된 캐릭터·페르소나·로어북·작가 노트·채팅 요약·대화·프리셋 원문을 대조합니다. 중복이나 불일치가 있는 구간은 수동으로 분류할 수 있습니다.
 - 자동 대조는 최대 8초, 응답당 8 MiB, 자료 응답 전체 24 MiB까지 진행합니다. 연결 캐릭터는 12개, 로어북은 32개와 항목 2,000개, 대화는 최대 1,000개 메시지까지 확인합니다. 최신 요청은 최근 250개 메시지를 확인합니다.
 - 제공자 보고값이 없거나 여러 요청의 누적값만 있으면 제공자 토큰 수가 표시되지 않을 수 있습니다. 분류별 숫자는 텍스트를 바탕으로 한 추정치입니다. 과거 요청의 자료가 이후 수정되거나 삭제된 경우, 현재 자료로 대조할 수 있는 부분만 분류합니다.
 - 설치 형식은 GitHub 저장소의 `manifest.json` 또는 위의 `.personal-extension.zip`입니다.

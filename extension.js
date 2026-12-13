@@ -1,4 +1,4 @@
-/* 프롬프트 통계 1.0.2 — full-page compatibility adapter for Marinara 2.5.2 */
+/* 프롬프트 통계 1.1.0 — full-page compatibility adapter for Marinara 2.5.3 */
 const categories = [
   "프리셋",
   "사용자 지침",
@@ -20,98 +20,23 @@ const english = [
   "Other",
 ];
 const palettes = [
-  [
-    "Bold",
-    [
-      "#273155",
-      "#125393",
-      "#18979A",
-      "#818B4F",
-      "#F36F63",
-      "#E099AC",
-      "#FBDA29",
-      "#B5BAB6",
-    ],
-  ],
-  [
-    "Pink",
-    [
-      "#A85F6A",
-      "#EB6777",
-      "#F36F63",
-      "#EA82A7",
-      "#EE6D8B",
-      "#F3A8C4",
-      "#F7A29D",
-      "#F48E9A",
-    ],
-  ],
-  [
-    "Earth",
-    [
-      "#CB997E",
-      "#DDBEA8",
-      "#FFE7D6",
-      "#B6B7A5",
-      "#A6A58C",
-      "#6B705D",
-      "#B1A7A5",
-      "#6C584A",
-    ],
-  ],
+  ["Bold", "#273155 #125393 #18979A #818B4F #F36F63 #E099AC #FBDA29 #B5BAB6"],
+  ["Pink", "#A85F6A #EB6777 #F36F63 #EA82A7 #EE6D8B #F3A8C4 #F7A29D #F48E9A"],
+  ["Earth", "#CB997E #DDBEA8 #FFE7D6 #B6B7A5 #A6A58C #6B705D #B1A7A5 #6C584A"],
   [
     "Rainbow",
-    [
-      "#F74245",
-      "#F2732B",
-      "#F7961E",
-      "#FAC64E",
-      "#8FBE6E",
-      "#45A989",
-      "#277DA1",
-      "#55758E",
-    ],
+    "#F74245 #F2732B #F7961E #FAC64E #8FBE6E #45A989 #277DA1 #55758E",
   ],
-  [
-    "Blue",
-    [
-      "#04045E",
-      "#023E89",
-      "#0277B6",
-      "#0395C7",
-      "#06B4D8",
-      "#4BCAE3",
-      "#91E0EE",
-      "#CAEFF7",
-    ],
-  ],
+  ["Blue", "#04045E #023E89 #0277B6 #0395C7 #06B4D8 #4BCAE3 #91E0EE #CAEFF7"],
   [
     "Soft Pastel",
-    [
-      "#F5EBC8",
-      "#D5D5D7",
-      "#EBD8DC",
-      "#F0EFEC",
-      "#D4E4F1",
-      "#F0D9CC",
-      "#C9D3C0",
-      "#DBD4DC",
-    ],
+    "#F5EBC8 #D5D5D7 #EBD8DC #F0EFEC #D4E4F1 #F0D9CC #C9D3C0 #DBD4DC",
   ],
   [
     "Vintage Pastel",
-    [
-      "#EDE992",
-      "#F6D0E1",
-      "#B0B0AB",
-      "#BED390",
-      "#CDC2D3",
-      "#6D5B97",
-      "#F8B2A8",
-      "#3F3D55",
-    ],
+    "#EDE992 #F6D0E1 #B0B0AB #BED390 #CDC2D3 #6D5B97 #F8B2A8 #3F3D55",
   ],
-];
+].map(([name, colors]) => [name, colors.split(" ")]);
 const ko =
   !document.documentElement.lang ||
   document.documentElement.lang.startsWith("ko");
@@ -166,11 +91,30 @@ const presetLabels = new Set([
   "캐릭터스토리 지침",
   "작성 스타일",
 ]);
-function infer(label) {
+// labels: optional preset structure from presetLabelMap. It applies only to
+// top-level wrappers or wrappers directly inside a preset group, so tags that
+// happen to sit inside a source body keep their own meaning. Assistant turns
+// are chat replies that may echo a preset's output tags, so a name applies
+// there only when the preset itself sends that section as assistant.
+function presetEntry(label, labels, parents = [], role) {
+  if (!labels || !parents.every((p) => labels.groups.has(normalizedLabel(p))))
+    return undefined;
   const s = normalizedLabel(label);
+  const known = labels.sections.get(s);
+  if (!known || (role === "assistant" && !known.roles.has("assistant")))
+    return undefined;
+  return !known.weak || inferName(s) === 7 ? known : undefined;
+}
+function infer(label, labels, parents = [], role) {
+  return (
+    presetEntry(label, labels, parents, role)?.cat ??
+    inferName(normalizedLabel(label))
+  );
+}
+function inferName(s) {
   if (/^(chat history|last message)$/.test(s)) return 6;
   if (
-    /^(chat summary|story summary|past events|current scene summary|recalled scenes|recalled messages|memory|memories|요약된 채팅|채팅 요약|기억)$/.test(
+    /^(chat summary|chat summaries|story summary|summary|summaries|past events|previous events|story so far|the story so far|recap|story recap|synopsis|current scene summary|scene summary|recalled scenes|recalled messages|recalled memories|memory recall|memory|memories|long term memory|요약|채팅 요약|요약된 채팅|대화 요약|지난 이야기|이전 이야기|지금까지의 이야기|지난 줄거리|이전 줄거리|줄거리 요약|기억|장기 기억)$/.test(
       s,
     )
   )
@@ -202,6 +146,163 @@ function infer(label) {
     return 1;
   if (presetLabels.has(s)) return 0;
   return 7;
+}
+// Same conversions the Engine uses for section/group wrappers
+// (shared xml-wrapper.ts nameToXmlTag, server format-engine.ts headings).
+function engineXmlTag(name) {
+  return name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
+    .replace(/[\p{Variation_Selector}⃣]/gu, "")
+    .replace(/^[\p{M}\s]+/u, "")
+    .trim()
+    .replace(/[\s-]+/g, "_")
+    .replace(/_+/g, "_");
+}
+function engineHeading(name) {
+  return name
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
+    .replace(/[\p{Variation_Selector}⃣]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+// Marker sections are filled by the Engine, so their type decides the source.
+const markerCategories = new Map([
+  ["character", 2],
+  ["id_macro_cards", 2],
+  ["dialogue_examples", 2],
+  ["persona", 3],
+  ["lorebook", 4],
+  ["world_info_before", 4],
+  ["world_info_after", 4],
+  ["chat_summary", 5],
+  ["current_scene_summary", 5],
+  ["recalled_scenes", 5],
+  ["recalled_messages", 5],
+  ["memory_recall", 5],
+]);
+const truthy = (v) => v === true || v === "true";
+const falsy = (v) => v === false || v === "false";
+function labelMap() {
+  return {
+    sections: new Map(),
+    groups: new Set(),
+    conflicts: new Set(),
+    // group key -> keys of its own sections and subgroups
+    members: new Map(),
+  };
+}
+const labelKeys = (name) =>
+  [
+    ...new Set([
+      normalizedLabel(engineXmlTag(name)),
+      normalizedLabel(engineHeading(name)),
+    ]),
+  ].filter(Boolean);
+// weak: an authored preset section. It only claims names the built-in alias
+// table does not already understand, since its text may expand source macros.
+function putLabel(map, name, cat, weak, roles = ["system"]) {
+  if (typeof name !== "string" || name.length > 512) return;
+  for (const key of labelKeys(name)) {
+    if (map.conflicts.has(key)) continue;
+    const old = map.sections.get(key);
+    if (!old) map.sections.set(key, { cat, weak, roles: new Set(roles) });
+    else if (old.cat !== cat) {
+      // Two wrappers with one name but different sources prove nothing.
+      map.sections.delete(key);
+      map.conflicts.add(key);
+    } else {
+      if (!weak) old.weak = false;
+      for (const role of roles) old.roles.add(role);
+    }
+  }
+}
+const sectionRole = (s) =>
+  ["system", "user", "assistant"].includes(s.role) ? s.role : "system";
+function presetLabelMap(full) {
+  const map = labelMap();
+  if (!full || !Array.isArray(full.sections)) return map;
+  const groups = Array.isArray(full.groups)
+    ? full.groups.filter((g) => g && typeof g.id === "string")
+    : [];
+  const off = new Set(groups.filter((g) => falsy(g.enabled)).map((g) => g.id));
+  // A group inside a disabled group is not sent either.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const g of groups)
+      if (!off.has(g.id) && off.has(g.parentGroupId)) {
+        off.add(g.id);
+        changed = true;
+      }
+  }
+  const sections = full.sections
+    .slice(0, 2000)
+    .filter((s) => s && !falsy(s.enabled) && !off.has(s.groupId));
+  const members = new Map();
+  for (const s of sections) {
+    let cat;
+    if (truthy(s.isMarker)) {
+      cat = markerCategories.get(record(s.markerConfig).type);
+      if (cat === undefined) cat = null;
+      else putLabel(map, s.name, cat, false, [sectionRole(s)]);
+    } else {
+      cat = 0;
+      if (!truthy(s.skipWrap)) putLabel(map, s.name, 0, true, [sectionRole(s)]);
+    }
+    if (typeof s.groupId === "string")
+      members.set(s.groupId, [...(members.get(s.groupId) ?? []), cat]);
+  }
+  for (const g of groups) {
+    if (off.has(g.id) || typeof g.name !== "string") continue;
+    const cats = members.get(g.id) ?? [];
+    const nested = groups.some((c) => c.parentGroupId === g.id);
+    // A group of authored text is preset; anything else is a container whose
+    // children are classified one by one.
+    const roles = [
+      "system",
+      ...sections.filter((s) => s.groupId === g.id).map(sectionRole),
+    ];
+    if (cats.length && !nested && cats.every((c) => c === 0))
+      putLabel(map, g.name, 0, true, roles);
+    else putLabel(map, g.name, 7, false, roles);
+    const own = new Set(
+      [
+        ...sections.filter((s) => s.groupId === g.id),
+        ...groups.filter((c) => c.parentGroupId === g.id && !off.has(c.id)),
+      ].flatMap((item) =>
+        typeof item.name === "string" ? labelKeys(item.name) : [],
+      ),
+    );
+    for (const key of labelKeys(g.name)) {
+      map.groups.add(key);
+      map.members.set(key, new Set([...(map.members.get(key) ?? []), ...own]));
+    }
+  }
+  return map;
+}
+// Advanced Memory reports where its blocks went (section names may be custom).
+function addMemoryLabels(map, placements) {
+  if (!Array.isArray(placements)) return map;
+  for (const p of placements.slice(0, 32)) {
+    const item = record(p);
+    if (markerCategories.get(item.markerType) === 5)
+      putLabel(map, item.sectionName, 5, false, [sectionRole(item)]);
+  }
+  return map;
+}
+// Lines outside Markdown code fences, with their offsets.
+function* proseLines(text) {
+  let fence = null;
+  for (const match of text.matchAll(/^.*(?:\r?\n|$)/gm)) {
+    const line = match[0].trim(),
+      marker = line.match(/^(`{3,}|~{3,})/);
+    if (marker) {
+      if (!fence) fence = marker[1];
+      else if (marker[1][0] === fence[0] && marker[1].length >= fence.length)
+        fence = null;
+    } else if (!fence)
+      yield { line, index: match.index, end: match.index + match[0].length };
+  }
 }
 function hasContent(text) {
   return (
@@ -241,8 +342,9 @@ function conversationCategory(label) {
   const cat = infer(label);
   return cat >= 1 && cat <= 6 ? cat : 7;
 }
-function partition(messages, chatMode) {
+function partition(messages, chatMode, labels) {
   const conversation = chatMode === "conversation";
+  if (conversation) labels = undefined;
   const spans = [],
     profiles = [];
   let profileBoundary = 0,
@@ -272,22 +374,8 @@ function partition(messages, chatMode) {
     function parse(start, end) {
       const root = { children: [] },
         stack = [root];
-      let fence = null;
-      for (const match of m.content
-        .slice(start, end)
-        .matchAll(/^.*(?:\r?\n|$)/gm)) {
-        const line = match[0].trim(),
-          marker = line.match(/^(`{3,}|~{3,})/);
-        if (marker) {
-          if (!fence) fence = marker[1];
-          else if (
-            marker[1][0] === fence[0] &&
-            marker[1].length >= fence.length
-          )
-            fence = null;
-          continue;
-        }
-        if (fence) continue;
+      for (const match of proseLines(m.content.slice(start, end))) {
+        const { line } = match;
         const tag = conversation
           ? line.match(
               /^<(\/?)([\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*|)(?:[ \t]+[\w:-]+=(?:"[^"\r\n]*"|'[^'\r\n]*'))*[ \t]*>$/u,
@@ -309,7 +397,7 @@ function partition(messages, chatMode) {
         } else {
           const index = stack.findLastIndex((n) => n.label === tag[2]);
           if (index > 0) {
-            stack[index].end = start + match.index + match[0].length;
+            stack[index].end = start + match.end;
             stack.length = index;
           }
         }
@@ -394,20 +482,38 @@ function partition(messages, chatMode) {
           );
           return;
         }
-        const cat = infer(node.label),
+        const hit = presetEntry(node.label, labels, parents, m.role),
+          cat = hit?.cat ?? inferName(normalizedLabel(node.label)),
           children = paired(node.children);
         const path = [...parents, node.label];
         // Lore can be a mixed group. Source leaves own their fields, including
         // persona example dialogue and tag-looking content inside memories.
         const effective = cat === 7 ? inherited : cat;
+        // A preset marker named "Lore" is one source, not a mixed lore group.
         if (
-          (cat > 0 && cat !== 7 && normalizedLabel(node.label) !== "lore") ||
+          (cat > 0 &&
+            cat !== 7 &&
+            (normalizedLabel(node.label) !== "lore" || hit)) ||
           !children.length
         ) {
-          add(node.start, node.end, node.label, effective, path);
+          add(
+            node.start,
+            node.end,
+            node.label,
+            effective,
+            path,
+            hit &&
+              effective !== 7 &&
+              hasContent(m.content.slice(node.start, node.end))
+              ? "preset"
+              : undefined,
+          );
           return;
         }
         let at = node.start;
+        // Markdown has no group end: a later top-level section looks like a
+        // child of the previous group heading. The preset says who belongs.
+        const members = hit && labels.members.get(normalizedLabel(node.label));
         for (const child of children) {
           add(
             at,
@@ -418,7 +524,14 @@ function partition(messages, chatMode) {
               : 7,
             path,
           );
-          visit(child, path, effective === 0 ? 0 : 7);
+          visit(
+            child,
+            path,
+            effective === 0 &&
+              (!members || members.has(normalizedLabel(child.label)))
+              ? 0
+              : 7,
+          );
           at = child.end;
         }
         add(
@@ -434,26 +547,11 @@ function partition(messages, chatMode) {
         // a generic group exposes its child headings. Roles alone prove nothing.
         const root = { children: [], start: a, end: b },
           stack = [root];
-        let fence = null;
-        for (const match of m.content
-          .slice(a, b)
-          .matchAll(/^.*(?:\r?\n|$)/gm)) {
-          const line = match[0].trim(),
-            marker = line.match(/^(`{3,}|~{3,})/);
-          if (marker) {
-            if (!fence) fence = marker[1];
-            else if (
-              marker[1][0] === fence[0] &&
-              marker[1].length >= fence.length
-            )
-              fence = null;
-            continue;
-          }
-          if (fence) continue;
+        for (const { line, index } of proseLines(m.content.slice(a, b))) {
           const heading = line.match(/^(#{1,6})\s+(.+?)(?:\s+#+)?$/);
           if (!heading) continue;
           const level = heading[1].length,
-            pos = a + match.index;
+            pos = a + index;
           while (stack.length > 1 && stack.at(-1).level >= level)
             stack.pop().end = pos;
           const node = {
@@ -491,23 +589,14 @@ function partition(messages, chatMode) {
     }
     // Engine history wrappers span messages. Content inside is opaque to the
     // classifier; arbitrary names such as story_development are not aliases.
-    let at = 0,
-      fence = null;
+    let at = 0;
     const opaque = [];
-    for (const match of m.content.matchAll(/^.*(?:\r?\n|$)/gm)) {
-      const line = match[0].trim(),
-        marker = line.match(/^(`{3,}|~{3,})/);
-      if (marker) {
-        if (!fence) fence = marker[1];
-        else if (marker[1][0] === fence[0] && marker[1].length >= fence.length)
-          fence = null;
-        continue;
-      }
-      if (fence) continue;
+    for (const match of proseLines(m.content)) {
+      const { line } = match;
       if (!history) {
         const tag = line.match(/^<(\/?)([\p{L}_][\p{L}\p{N}_-]*)>$/u);
         if (tag) {
-          const cat = infer(tag[2]);
+          const cat = infer(tag[2], labels, [], m.role);
           if (tag[1]) {
             const index = opaque.lastIndexOf(tag[2]);
             if (index >= 0) {
@@ -534,9 +623,8 @@ function partition(messages, chatMode) {
         at = match.index;
         history = true;
       } else if (close && history) {
-        const end = match.index + match[0].length;
-        add(at, end, "chat_history", 6);
-        at = end;
+        add(at, match.end, "chat_history", 6);
+        at = match.end;
         history = false;
       } else if (last && history) {
         add(at, match.index, "chat_history", 6);
@@ -566,19 +654,117 @@ function partition(messages, chatMode) {
   }
   return spans;
 }
-function ruleCategory(span, rules, chat) {
+// A part of a span, optionally with a different source.
+function sliceSpan(span, start, end, source) {
+  const text = span.text.slice(start - span.start, end - span.start);
+  return { ...span, ...source, start, end, text, visible: hasContent(text) };
+}
+// Engine-reported ranges of blocks injected at a depth (Peek prompt parts).
+const partCategories = new Map([
+  ["authorsNote", 1],
+  ["worldInfo", 4],
+]);
+function engineParts(message) {
+  if (!Array.isArray(message.parts)) return [];
+  const length = message.content.length;
+  const parts = message.parts
+    .slice(0, 256)
+    .filter(
+      (p) =>
+        p &&
+        partCategories.has(p.label) &&
+        Number.isInteger(p.start) &&
+        Number.isInteger(p.end) &&
+        p.start >= 0 &&
+        p.end > p.start &&
+        p.end <= length,
+    )
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+  // Overlapping ranges cannot both be the source; keep the first.
+  let end = 0;
+  return parts.filter((p) => {
+    if (p.start < end) return false;
+    end = p.end;
+    return true;
+  });
+}
+function applyParts(spans, messages) {
+  const parts = messages.map(engineParts);
+  if (!parts.some((p) => p.length)) return spans;
+  const output = [];
+  for (const span of spans) {
+    const list = parts[span.mi].filter(
+      (p) => p.end > span.start && p.start < span.end,
+    );
+    if (!list.length) {
+      output.push(span);
+      continue;
+    }
+    const add = (start, end, part) => {
+      if (end <= start) return;
+      let source;
+      if (part) {
+        const cat = partCategories.get(part.label);
+        const label =
+          part.label === "authorsNote"
+            ? tr("작가 노트", "Author's note")
+            : tr("월드인포", "World info");
+        const depth = Number.isInteger(part.depth) ? part.depth : 0;
+        source = {
+          cat,
+          label,
+          path: [
+            tr("엔진 표시", "Engine label"),
+            label,
+            tr(`깊이 ${depth}`, `depth ${depth}`),
+          ],
+          key: JSON.stringify(["engine", span.role, part.label]),
+          legacyKey: "",
+          basis: "engine",
+        };
+      }
+      output.push(sliceSpan(span, start, end, source));
+    };
+    let at = span.start;
+    for (const p of list) {
+      const start = Math.max(at, p.start),
+        end = Math.min(span.end, p.end);
+      if (end <= start) continue;
+      add(at, start);
+      add(start, end, p);
+      at = end;
+    }
+    add(at, span.end);
+  }
+  return output;
+}
+function baseSpansFor(data, labels) {
+  return applyParts(
+    partition(data.messages, data.chatMode, labels),
+    data.messages,
+  );
+}
+// preset: id of the preset this prompt is believed to come from, or null.
+// Rules saved for another preset never apply; rules without one are generic.
+function ruleCategory(span, rules, chat, preset = null) {
   const matches = rules.filter(
     (r) =>
       (r.key === span.key || r.key === span.legacyKey) &&
-      (r.chat === chat || r.chat === "*"),
+      (r.chat === chat || r.chat === "*") &&
+      (!r.preset || !preset || r.preset === preset),
   );
+  if (!matches.length) return null;
   const local = matches.filter((r) => r.chat === chat);
-  const scoped = local.length ? local : matches;
+  let scoped = local.length ? local : matches;
+  const narrowed = scoped.filter((r) =>
+    preset ? r.preset === preset : !r.preset,
+  );
+  if (narrowed.length) scoped = narrowed;
   const exact = scoped.filter((r) => r.key === span.key);
   const cs = new Set(
     (exact.length ? exact : scoped).map((r) => (r.cat === 8 ? 2 : r.cat)),
   );
-  return cs.size === 1 ? [...cs][0] : cs.size > 1 ? 7 : null;
+  return cs.size === 1 ? [...cs][0] : 7;
 }
 // Textarea values normalize CRLF and CR. Translate selections back to the
 // untouched prompt's UTF-16 coordinates before making any slices.
@@ -599,47 +785,38 @@ function splitSpan(span, start, end) {
     start >= end
   )
     throw Error("range");
-  const boundaries = new Set([span.text.length]);
-  for (const { index } of new Intl.Segmenter(undefined, {
+  const graphemes = new Intl.Segmenter(undefined, {
     granularity: "grapheme",
-  }).segment(span.text))
-    boundaries.add(index);
-  if (!boundaries.has(start) || !boundaries.has(end)) throw Error("boundary");
+  }).segment(span.text);
+  const boundary = (at) =>
+    at === span.text.length || graphemes.containing(at).index === at;
+  if (!boundary(start) || !boundary(end)) throw Error("boundary");
   return [
     [0, start],
     [start, end],
     [end, span.text.length],
   ]
     .filter(([a, b]) => b > a)
-    .map(([a, b]) => ({
-      ...span,
-      start: span.start + a,
-      end: span.start + b,
-      text: span.text.slice(a, b),
-      visible: hasContent(span.text.slice(a, b)),
-      split: true,
-    }));
+    .map(([a, b]) =>
+      sliceSpan(span, span.start + a, span.start + b, { split: true }),
+    );
+}
+function parsed(value) {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
 }
 function record(value) {
-  if (typeof value === "string") {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return {};
-    }
-  }
+  value = parsed(value);
   return value && typeof value === "object" && !Array.isArray(value)
     ? value
     : {};
 }
 function stringIds(value) {
-  if (typeof value === "string") {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return [];
-    }
-  }
+  value = parsed(value);
   return Array.isArray(value)
     ? [
         ...new Set(
@@ -661,6 +838,8 @@ function referenceText(value, charName, userName) {
       (all, name) => (/^char/i.test(name) ? charName : userName) || all,
     )
     .replace(/\r\n?/g, "\n")
+    // Match views drop line indentation: XML wrappers indent every line.
+    .replace(/^[ \t]+/gm, "")
     .trim();
   return /\{\{|\}\}/.test(text) ? "" : text;
 }
@@ -679,7 +858,12 @@ function referenceCandidates(bundle) {
     userName = persona.name ?? "";
   const add = (text, cat, id, label, character = charName, role) => {
     text = referenceText(text, character, userName);
-    if (text) candidates.push({ text, cat, id, label, role });
+    if (!text) return;
+    candidates.push({ text, cat, id, label, role });
+    // Prompt shaping collapses runs of blank lines; accept either form.
+    const collapsed = text.replace(/\n{3,}/g, "\n\n");
+    if (collapsed !== text)
+      candidates.push({ text: collapsed, cat, id, label, role });
   };
   const profileFields = (data) => {
     const ext = record(data.extensions);
@@ -718,6 +902,24 @@ function referenceCandidates(bundle) {
       entry.comment || entry.name || names[4],
     );
   add(meta.authorNotes, 1, "author-notes", tr("작가 노트", "Author notes"));
+  // Built-in Chat Summary: the compiled text plus each enabled entry, because
+  // a preset may wrap it under any section name or none at all.
+  const summaryLabel = tr("채팅 요약", "Chat summary");
+  add(meta.summary, 5, "chat-summary", summaryLabel);
+  for (const entry of Array.isArray(meta.summaryEntries)
+    ? meta.summaryEntries.slice(0, 500)
+    : []) {
+    const item = record(entry);
+    if (item.enabled === false || typeof item.id !== "string") continue;
+    add(
+      item.content,
+      5,
+      `chat-summary:${item.id}`,
+      typeof item.title === "string" && item.title.trim()
+        ? item.title.trim()
+        : summaryLabel,
+    );
+  }
   for (const message of bundle.messages ?? []) {
     if (!["user", "assistant"].includes(message.role)) continue;
     const owner = cards.find(({ row }) => row.id === message.characterId);
@@ -733,64 +935,85 @@ function referenceCandidates(bundle) {
   // Literal preset sections can identify suffix instructions merged into the
   // last user message. Choice/macro-heavy sections remain unclassified.
   for (const section of bundle.preset?.sections ?? []) {
-    if (
-      section.enabled === false ||
-      section.enabled === "false" ||
-      section.isMarker === true ||
-      section.isMarker === "true"
-    )
-      continue;
+    if (falsy(section.enabled) || truthy(section.isMarker)) continue;
     add(section.content, 0, `section:${section.id}`, section.name || names[0]);
   }
   return candidates;
 }
+// Comparison view of one message: CRLF/CR become LF and each line's leading
+// spaces/tabs are dropped. offsets[i] is the original UTF-16 index of view
+// index i (offsets[text.length] is the content length).
+function matchView(content) {
+  if (!/\r|^[ \t]/m.test(content)) return { text: content };
+  const parts = [],
+    offsets = [];
+  let lineStart = true;
+  for (let i = 0; i < content.length; i++) {
+    const c = content[i];
+    if (lineStart && (c === " " || c === "\t")) continue;
+    offsets.push(i);
+    if (c === "\r") {
+      if (content[i + 1] === "\n") i++;
+      parts.push("\n");
+      lineStart = true;
+    } else {
+      parts.push(c);
+      lineStart = c === "\n";
+    }
+  }
+  offsets.push(content.length);
+  return { text: parts.join(""), offsets };
+}
 function matchReferences(messages, candidates) {
   const views = messages.map((m) => {
-    const text = m.content.replace(/\r\n?/g, "\n");
-    let offsets;
-    if (text !== m.content) {
-      offsets = [0];
-      for (let i = 0; i < m.content.length; i++) {
-        if (m.content[i] === "\r" && m.content[i + 1] === "\n") i++;
-        offsets.push(i + 1);
-      }
+    const view = matchView(m.content);
+    return {
+      ...view,
+      trimmed: view.text.trim(),
+      first: view.text.search(/\S/),
+    };
+  });
+  // A match starts at a line's first visible character and its last line has
+  // nothing after it, so the trimmed first line finds every possible place.
+  // Only lines that some candidate starts with are indexed.
+  const firstLine = (text) => text.split("\n", 1)[0].trim();
+  const places = new Map(candidates.map((c) => [firstLine(c.text), []]));
+  views.forEach(({ text }, mi) => {
+    for (let at = 0; at <= text.length;) {
+      let end = text.indexOf("\n", at);
+      if (end < 0) end = text.length;
+      const line = text.slice(at, end);
+      const start = line.trimStart();
+      if (start)
+        places
+          .get(start.trimEnd())
+          ?.push({ mi, at: at + line.length - start.length });
+      at = end + 1;
     }
-    return { text, offsets };
   });
   const found = [];
-  let work = 0;
   for (const candidate of candidates) {
-    const hits = [];
     if (!candidate.text || candidate.text.length > 2 * 1024 * 1024) continue;
-    for (let mi = 0; mi < messages.length; mi++) {
+    const hits = [];
+    for (const { mi, at } of places.get(firstLine(candidate.text))) {
       if (candidate.role && candidate.role !== messages[mi].role) continue;
-      const { text, offsets } = views[mi];
-      // ponytail: bounded exact matching, not a fuzzy search index. If larger
-      // libraries reach this ceiling, add an indexed matcher with the same rules.
-      work += text.length;
-      if (work > 512 * 1024 * 1024) return { matches: [], limited: true };
-      let at = text.indexOf(candidate.text);
-      while (at >= 0) {
-        const end = at + candidate.text.length;
-        const before = text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
-        const nextLine = text.indexOf("\n", end);
-        const after = text.slice(end, nextLine < 0 ? text.length : nextLine);
-        const whole = text.trim() === candidate.text;
-        if (
-          !before.trim() &&
-          !after.trim() &&
-          (candidate.text.length >= 4 ||
-            (candidate.cat === 6 && (whole || at === text.search(/\S/))))
-        )
-          hits.push({
-            ...candidate,
-            mi,
-            start: offsets?.[at] ?? at,
-            end: offsets?.[end] ?? end,
-          });
-        if (hits.length > 128) break;
-        at = text.indexOf(candidate.text, at + 1);
-      }
+      const { text, offsets, trimmed, first } = views[mi];
+      if (!text.startsWith(candidate.text, at)) continue;
+      const end = at + candidate.text.length;
+      const nextLine = text.indexOf("\n", end);
+      if (text.slice(end, nextLine < 0 ? text.length : nextLine).trim())
+        continue;
+      if (
+        candidate.text.length < 4 &&
+        (candidate.cat !== 6 || (trimmed !== candidate.text && at !== first))
+      )
+        continue;
+      hits.push({
+        ...candidate,
+        mi,
+        start: offsets?.[at] ?? at,
+        end: offsets?.[end] ?? end,
+      });
       if (hits.length > 128) break;
     }
     // Repeated data passages cannot identify which occurrence is the source.
@@ -802,7 +1025,7 @@ function matchReferences(messages, candidates) {
         hits.every(
           (hit) =>
             hit.start === messages[hit.mi].content.search(/\S/) ||
-            views[hit.mi].text.trim() === candidate.text,
+            views[hit.mi].trimmed === candidate.text,
         ))
     )
       found.push(...hits);
@@ -831,14 +1054,14 @@ function matchReferences(messages, candidates) {
     component.push(hit);
   }
   flush();
-  return { matches, limited: false };
+  return matches;
 }
-function applyReferences(spans, matches, rules, chat) {
+function applyReferences(spans, matches, rules, chat, preset = null) {
   const output = [];
   for (const span of spans) {
     // Explicit user rules and existing source/history wrappers keep priority.
     if (
-      ruleCategory(span, rules, chat) !== null ||
+      ruleCategory(span, rules, chat, preset) !== null ||
       (span.cat >= 1 && span.cat <= 6)
     ) {
       output.push(span);
@@ -847,7 +1070,6 @@ function applyReferences(spans, matches, rules, chat) {
     let at = span.start;
     const add = (start, end, match) => {
       if (end <= start) return;
-      const text = span.text.slice(start - span.start, end - span.start);
       const source = match
         ? {
             cat: match.cat,
@@ -861,15 +1083,8 @@ function applyReferences(spans, matches, rules, chat) {
             legacyKey: "",
             basis: "reference",
           }
-        : {};
-      output.push({
-        ...span,
-        ...source,
-        start,
-        end,
-        text,
-        visible: hasContent(text),
-      });
+        : undefined;
+      output.push(sliceSpan(span, start, end, source));
     };
     for (const match of matches) {
       if (match.mi !== span.mi || match.end <= at || match.start >= span.end)
@@ -1101,7 +1316,13 @@ async function loadReferences(chatId, data, request, signal) {
     })(),
   ]);
   if (signal.aborted) partial = true;
-  return { candidates: referenceCandidates(bundle), partial };
+  return {
+    candidates: referenceCandidates(bundle),
+    partial,
+    preset: bundle.preset ?? null,
+    presetId:
+      typeof presetId === "string" && presetId.length <= 512 ? presetId : null,
+  };
 }
 
 function allocate(weights, total) {
@@ -1144,6 +1365,7 @@ const weight = (text) => {
 let alive = true,
   pending = null,
   referenceController = null,
+  waitTimer,
   sequence = 0,
   active = null,
   rules = [],
@@ -1172,6 +1394,22 @@ function button(label, fn) {
   b.addEventListener("click", fn);
   return b;
 }
+function statusLine() {
+  const line = element("p");
+  line.setAttribute("role", "status");
+  return line;
+}
+function selectBox(labels, label, value = 0) {
+  const select = element("select");
+  labels.forEach((name, index) => {
+    const option = element("option", name);
+    option.value = index;
+    select.append(option);
+  });
+  select.value = value;
+  select.setAttribute("aria-label", label);
+  return select;
+}
 function palettePicker(root, weights) {
   const picker = element("details", undefined, "ps-palette");
   const toggle = element("summary", undefined, "ps-palette-toggle");
@@ -1185,8 +1423,7 @@ function palettePicker(root, weights) {
   }
   toggle.append(bar);
   const choices = element("div", undefined, "ps-palette-choices");
-  const feedback = element("p");
-  feedback.setAttribute("role", "status");
+  const feedback = statusLine();
 
   function applyPalette() {
     const [name, colors] = palette;
@@ -1264,43 +1501,43 @@ function iconButton(label, path, fn) {
 }
 function restore() {
   if (!active) return;
-  const a = active;
+  const { root, dialog, keys, snapshot } = active;
   active = null;
-  a.root.remove();
-  a.dialog.removeEventListener("keydown", a.keys, true);
-  for (const [node, hidden] of a.hidden) {
-    node.hidden = hidden;
-    node.removeAttribute("data-ps-hidden");
+  root.remove();
+  dialog.removeEventListener("keydown", keys, true);
+  // Nobody is looking any more: stop reading and matching sources.
+  if (snapshot.loading) {
+    sequence++;
+    referenceController?.abort();
   }
 }
 function mount(dialog, snapshot) {
   if (active) return;
-  const children = [...dialog.children];
-  if (children.length < 2) return;
+  if (dialog.children.length < 2) return;
   const root = element("section");
   root.dataset.promptStatsRoot = "";
-  const hidden = children.slice(1).map((n) => [n, n.hidden]);
-  const baseSpans =
-    snapshot.baseSpans ??
-    partition(snapshot.data.messages, snapshot.data.chatMode);
-  let spans = applyReferences(
-    baseSpans,
-    snapshot.references?.matches ?? [],
-    rules,
-    snapshot.chat,
-  );
+  const presetId = () => snapshot.preset?.id ?? null;
+  const currentSpans = () =>
+    applyReferences(
+      snapshot.baseSpans,
+      snapshot.references?.matches ?? [],
+      rules,
+      snapshot.chat,
+      presetId(),
+    );
+  let spans = currentSpans();
   // Span objects are immutable; split/undo naturally use their own cache entries.
   const spanWeights = new WeakMap();
   let estimatedTotal;
   const overrides = new Map();
   let tab = "stats",
     undo = [];
-  let editor = null;
+  let editor = null,
+    fillRows = [];
   const selected = new Set();
   const toolbar = element("nav", undefined, "ps-tabs"),
     body = element("div", undefined, "ps-body"),
-    status = element("p");
-  status.setAttribute("role", "status");
+    status = statusLine();
   toolbar.setAttribute("aria-label", tr("프롬프트 보기", "Prompt views"));
   const tabs = [
     ["stats", tr("통계", "Statistics")],
@@ -1318,7 +1555,13 @@ function mount(dialog, snapshot) {
   root.append(toolbar, body);
   const keys = (e) => {
     if (tab === "native") return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+    // Same shortcut test as the Engine: a Korean layout reports another key.
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      !e.altKey &&
+      (e.key.toLowerCase() === "f" ||
+        (e.code === "KeyF" && !/^[a-z]$/i.test(e.key)))
+    ) {
       e.preventDefault();
       e.stopPropagation();
       tab = "raw";
@@ -1329,16 +1572,10 @@ function mount(dialog, snapshot) {
   active = {
     root,
     dialog,
-    hidden,
     keys,
     snapshot,
     finishReferences() {
-      spans = applyReferences(
-        baseSpans,
-        snapshot.references?.matches ?? [],
-        rules,
-        snapshot.chat,
-      );
+      spans = currentSpans();
       // Source loading has no editable statistics. Preserve searches and the native tab.
       if (tab === "stats") render();
     },
@@ -1346,14 +1583,15 @@ function mount(dialog, snapshot) {
   dialog.addEventListener("keydown", keys, true);
   function category(s, i) {
     if (overrides.has(i)) return overrides.get(i);
-    return ruleCategory(s, rules, snapshot.chat) ?? s.cat;
+    return ruleCategory(s, rules, snapshot.chat, presetId()) ?? s.cat;
   }
   function remember() {
     undo.push({ spans: spans.slice(), overrides: new Map(overrides) });
-    // ponytail: keep the last 50 in-memory edits; use a delta history if larger sessions need it.
+    // Keep the last 50 in-memory edits.
     if (undo.length > 50) undo.shift();
   }
   function focusItem(i) {
+    fillRows[category(spans[i], i)]?.();
     const row = body.querySelector(`[data-span-index="${i}"]`);
     if (!row) return;
     row.parentElement.open = true;
@@ -1393,30 +1631,34 @@ function mount(dialog, snapshot) {
     editor.box.remove();
     editor = null;
   }
+  function showEditor(box, anchor, trigger) {
+    anchor.after(box);
+    editor = { box, trigger };
+    trigger.setAttribute("aria-expanded", "true");
+  }
+  function cancelButton(trigger) {
+    return button(tr("취소", "Cancel"), () => {
+      closeEditor();
+      trigger.focus();
+    });
+  }
   function edit(s, i, anchor, trigger) {
     closeEditor();
     const box = element("div", undefined, "ps-editor");
-    const feedback = element("p");
-    feedback.setAttribute("role", "status");
-    const select = element("select");
-    names.forEach((n, j) => {
-      const o = element("option", n);
-      o.value = j;
-      select.append(o);
-    });
-    select.value = i === -1 ? 0 : category(s, i);
-    select.setAttribute("aria-label", tr("분류", "Category"));
-    const scope = element("select");
-    [
-      tr("이번 스냅샷", "This snapshot"),
-      tr("이 채팅의 같은 경로·이름", "Same path and name in this chat"),
-      tr("전체 채팅의 같은 경로·이름", "Same path and name in all chats"),
-    ].forEach((n, j) => {
-      const o = element("option", n);
-      o.value = j;
-      scope.append(o);
-    });
-    scope.setAttribute("aria-label", tr("적용 범위", "Scope"));
+    const feedback = statusLine();
+    const select = selectBox(
+      names,
+      tr("분류", "Category"),
+      i === -1 ? 0 : category(s, i),
+    );
+    const scope = selectBox(
+      [
+        tr("이번 스냅샷", "This snapshot"),
+        tr("이 채팅의 같은 경로·이름", "Same path and name in this chat"),
+        tr("전체 채팅의 같은 경로·이름", "Same path and name in all chats"),
+      ],
+      tr("적용 범위", "Scope"),
+    );
     const targets = i === -1 ? [...selected] : [i];
     if (targets.some((j) => spans[j].split)) {
       scope.disabled = true;
@@ -1436,11 +1678,24 @@ function mount(dialog, snapshot) {
         } else {
           const chat = scope.value === "1" ? snapshot.chat : "*";
           const keys = new Set(targets.map((j) => spans[j].key));
+          // A rule belongs to the preset this prompt came from, when known,
+          // so the same wrapper name in another preset is not affected.
+          const preset = snapshot.preset;
+          const owner = preset
+            ? { preset: preset.id, presetName: preset.name }
+            : {};
           if (
             !(await saveRules(
               [
-                ...rules.filter((r) => !(keys.has(r.key) && r.chat === chat)),
-                ...[...keys].map((key) => ({ key, chat, cat })),
+                ...rules.filter(
+                  (r) =>
+                    !(
+                      keys.has(r.key) &&
+                      r.chat === chat &&
+                      (r.preset ?? null) === (preset?.id ?? null)
+                    ),
+                ),
+                ...[...keys].map((key) => ({ key, chat, cat, ...owner })),
               ],
               feedback,
             ))
@@ -1451,15 +1706,10 @@ function mount(dialog, snapshot) {
         render();
         focusItem(targets[0]);
       }),
-      button(tr("취소", "Cancel"), () => {
-        closeEditor();
-        trigger.focus();
-      }),
+      cancelButton(trigger),
     );
     box.append(select, scope, actions, feedback);
-    anchor.after(box);
-    editor = { box, trigger };
-    trigger.setAttribute("aria-expanded", "true");
+    showEditor(box, anchor, trigger);
     select.focus();
   }
   function splitEditor(s, i, anchor, trigger) {
@@ -1483,16 +1733,12 @@ function mount(dialog, snapshot) {
     );
     const preview = element("p", undefined, "ps-selection");
     preview.setAttribute("role", "status");
-    const select = element("select");
-    names.forEach((name, cat) => {
-      const option = element("option", name);
-      option.value = cat;
-      select.append(option);
-    });
-    select.value = category(s, i);
-    select.setAttribute("aria-label", tr("선택 구간 분류", "Passage category"));
-    const feedback = element("p");
-    feedback.setAttribute("role", "status");
+    const select = selectBox(
+      names,
+      tr("선택 구간 분류", "Passage category"),
+      category(s, i),
+    );
+    const feedback = statusLine();
     const apply = button(tr("선택 구간 적용", "Apply to passage"), () => {
       const [start, end] = originalRange(
         s.text,
@@ -1558,17 +1804,9 @@ function mount(dialog, snapshot) {
     input.addEventListener("keyup", updateSelection);
     input.addEventListener("mouseup", updateSelection);
     const actions = element("span", undefined, "ps-editor-actions");
-    actions.append(
-      apply,
-      button(tr("취소", "Cancel"), () => {
-        closeEditor();
-        trigger.focus();
-      }),
-    );
+    actions.append(apply, cancelButton(trigger));
     box.append(help, input, preview, select, actions, feedback);
-    anchor.after(box);
-    editor = { box, trigger };
-    trigger.setAttribute("aria-expanded", "true");
+    showEditor(box, anchor, trigger);
     input.focus();
     input.setSelectionRange(0, 0);
     updateSelection();
@@ -1581,23 +1819,17 @@ function mount(dialog, snapshot) {
     root.dataset.mode = tab;
     body.hidden = native;
     status.hidden = native;
-    for (const [node, wasHidden] of hidden) {
-      node.hidden = native ? wasHidden : true;
-      if (native) node.removeAttribute("data-ps-hidden");
-      else node.setAttribute("data-ps-hidden", "");
-    }
-
     for (const [view, control] of tabs) {
       control.setAttribute("aria-pressed", String(view === tab));
     }
-    if (tab === "native") return;
+    if (native) return;
     if (tab === "rules") {
       rules.forEach((r, i) => {
         const row = element("div", undefined, "ps-row");
         row.append(
           element(
             "span",
-            `${r.key} → ${names[r.cat === 8 ? 2 : r.cat]} (${r.chat === "*" ? tr("전체", "Global") : tr("채팅", "Chat")})`,
+            `${r.key} → ${names[r.cat === 8 ? 2 : r.cat]} (${r.chat === "*" ? tr("전체", "Global") : tr("채팅", "Chat")}${r.preset ? ` · ${tr("프리셋", "Preset")} ${r.presetName || r.preset.slice(0, 8)}` : ""})`,
           ),
           button(tr("삭제", "Delete"), async () => {
             row.append(status);
@@ -1617,33 +1849,39 @@ function mount(dialog, snapshot) {
       search.type = "search";
       search.placeholder = tr("원문 검색", "Find in original");
       search.setAttribute("aria-label", search.placeholder);
-      const output = element("div");
+      // Build each message once; a search only rebuilds messages whose
+      // highlights appear, move or disappear.
+      const views = snapshot.data.messages.map((m, i) => {
+        const pre = element("pre", m.content);
+        const section = element("section");
+        section.append(element("h4", `${i + 1}. ${m.role}`), pre);
+        return { text: m.content, pre, section, marked: false };
+      });
       const show = () => {
-        output.replaceChildren();
-        const q = search.value.toLowerCase();
-        snapshot.data.messages.forEach((m, i) => {
-          const section = element("section");
-          section.append(element("h4", `${i + 1}. ${m.role}`));
-          const pre = element("pre");
-          const searchable = q ? m.content.toLowerCase() : "";
-          let start = 0,
-            index = q ? searchable.indexOf(q) : -1;
-          while (index >= 0) {
-            pre.append(
-              document.createTextNode(m.content.slice(start, index)),
-              element("mark", m.content.slice(index, index + q.length)),
-            );
-            start = index + q.length;
-            index = searchable.indexOf(q, start);
-          }
-          pre.append(document.createTextNode(m.content.slice(start)));
-          section.append(pre);
-          output.append(section);
-        });
+        const query = search.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const pattern = query && new RegExp(query, "giu");
+        for (const view of views) {
+          const marked = new DocumentFragment();
+          let at = 0;
+          if (pattern)
+            for (const { 0: hit, index } of view.text.matchAll(pattern)) {
+              marked.append(view.text.slice(at, index), element("mark", hit));
+              at = index + hit.length;
+            }
+          if (!at && !view.marked) continue;
+          view.marked = at > 0;
+          marked.append(view.text.slice(at));
+          view.pre.replaceChildren(marked);
+        }
       };
-      search.addEventListener("input", show);
+      let typing;
+      search.addEventListener("input", () => {
+        clearTimeout(typing);
+        typing = setTimeout(show, 120);
+      });
+      const output = element("div", undefined, "ps-raw");
+      output.append(...views.map((view) => view.section));
       body.append(search, output);
-      show();
       return;
     }
     if (snapshot.loading) {
@@ -1655,13 +1893,19 @@ function mount(dialog, snapshot) {
       return;
     }
     const weights = Array(names.length).fill(0);
-    const spanRules = spans.map((s) => ruleCategory(s, rules, snapshot.chat));
+    const groups = names.map(() => ({ rows: [], structure: false }));
+    const spanRules = spans.map((s) =>
+      ruleCategory(s, rules, snapshot.chat, presetId()),
+    );
     const spanCategories = spans.map(
       (s, i) => overrides.get(i) ?? spanRules[i] ?? s.cat,
     );
     spans.forEach((s, i) => {
       if (!spanWeights.has(s)) spanWeights.set(s, weight(s.text));
+      const group = groups[spanCategories[i]];
       weights[spanCategories[i]] += spanWeights.get(s);
+      if (s.visible) group.rows.push(i);
+      else group.structure = true;
     });
     const total = (estimatedTotal ??= marinara.estimateTextTokens(
       snapshot.data.messages.map((m) => m.content).join(""),
@@ -1694,6 +1938,7 @@ function mount(dialog, snapshot) {
       "Category counts below are text estimates.",
     );
     body.append(heading);
+    fillRows = [];
     const amounts = allocate(weights, total),
       percents = allocate(weights, 1000);
     body.append(palettePicker(root, weights));
@@ -1708,8 +1953,8 @@ function mount(dialog, snapshot) {
         `${name} · ~${amounts[c].toLocaleString()} · ${(percents[c] / 10).toFixed(1)}%`,
       );
       details.append(summary);
-      spans.forEach((s, i) => {
-        if (!s.visible || spanCategories[i] !== c) return;
+      const addRow = (i) => {
+        const s = spans[i];
         const row = element("details", undefined, "ps-item");
         row.dataset.spanIndex = i;
         const itemHeader = element("summary", undefined, "ps-item-heading");
@@ -1766,15 +2011,25 @@ function mount(dialog, snapshot) {
                 )
               : s.basis === "reference"
                 ? tr("현재 자료 원문과 일치", "Matches current source text")
-                : s.basis === "unknown"
+                : s.basis === "engine"
                   ? tr(
-                      "분류 미확정 · 혼합 내용일 수 있음",
-                      "Unclassified · may contain mixed sources",
+                      "엔진이 표시한 삽입 위치",
+                      "Placement reported by the Engine",
                     )
-                  : tr(
-                      "태그·제목 기준 추정",
-                      "Estimated from tags or headings",
-                    );
+                  : s.basis === "preset"
+                    ? tr(
+                        "현재 프리셋 구조와 일치",
+                        "Matches the current preset structure",
+                      )
+                    : s.basis === "unknown"
+                      ? tr(
+                          "분류 미확정 · 혼합 내용일 수 있음",
+                          "Unclassified · may contain mixed sources",
+                        )
+                      : tr(
+                          "태그·제목 기준 추정",
+                          "Estimated from tags or headings",
+                        );
         const detail = element(
           "p",
           `${s.role} · ${s.path.join(" / ")} · ${basis}${s.split ? tr(" · 나눈 구간", " · Split passage") : ""}`,
@@ -1782,18 +2037,29 @@ function mount(dialog, snapshot) {
         );
         row.append(itemHeader, detail, element("pre", s.text));
         details.append(row);
-      });
-      if (spans.some((s, i) => !s.visible && spanCategories[i] === c))
-        details.append(
-          element(
-            "p",
-            tr(
-              "표시하지 않은 구조 태그와 공백도 합계에 포함됩니다.",
-              "Totals include hidden structural tags and whitespace.",
+      };
+      let filled = false;
+      const fill = () => {
+        if (filled) return;
+        filled = true;
+        groups[c].rows.forEach(addRow);
+        if (groups[c].structure)
+          details.append(
+            element(
+              "p",
+              tr(
+                "표시하지 않은 구조 태그와 공백도 합계에 포함됩니다.",
+                "Totals include hidden structural tags and whitespace.",
+              ),
+              "ps-basis",
             ),
-            "ps-basis",
-          ),
-        );
+          );
+      };
+      // The click comes before the box opens, so it never opens empty.
+      summary.addEventListener("click", fill);
+      // Other ways to open it, such as assistive technology.
+      details.addEventListener("toggle", fill);
+      fillRows.push(fill);
       body.append(details);
     });
     const bulk = button(
@@ -1843,11 +2109,7 @@ function mount(dialog, snapshot) {
   }
   try {
     render();
-    children[0].after(root);
-    hidden.forEach(([n]) => {
-      n.hidden = true;
-      n.setAttribute("data-ps-hidden", "");
-    });
+    dialog.firstElementChild.after(root);
   } catch {
     restore();
   }
@@ -1879,123 +2141,126 @@ async function boundedJSON(response, budget) {
     void reader.cancel().catch(() => {});
   }
 }
-function wrappedFetch(...args) {
-  if (!alive) return Reflect.apply(originalFetch, this, args);
-  let match = null,
-    body = null;
+// The last reply's prompt response, read from a copy of what the Engine gets.
+async function readSnapshot(response, chatId, body, before, seq) {
+  const stale = () => !alive || seq !== sequence;
+  const data = await boundedJSON(response);
+  if (
+    stale() ||
+    !Array.isArray(data.messages) ||
+    !data.messages.every(
+      (m) => m && typeof m.role === "string" && typeof m.content === "string",
+    )
+  )
+    return;
+  const { messageId } = record(await body);
+  const request =
+    typeof messageId === "string" && messageId.length <= 512
+      ? { messageId }
+      : {};
+  if (stale()) return;
+  const placements = record(data.advancedMemory).placements;
+  // Advanced Memory reports its section names with the prompt.
+  const baseSpans = baseSpansFor(data, addMemoryLabels(labelMap(), placements));
+  const snapshot = {
+    chat: decodeURIComponent(chatId),
+    data,
+    before,
+    baseSpans,
+    // Sources are read only when something is left to identify.
+    loading:
+      data.chatMode === "roleplay" &&
+      typeof marinara.fetch === "function" &&
+      baseSpans.some((s) => s.cat === 7 && s.visible),
+  };
+  pending = snapshot;
+  clearTimeout(waitTimer);
+  waitTimer = setTimeout(stopWaiting, 60000);
+  attach();
+  if (!snapshot.loading) return;
+  const controller = (referenceController = new AbortController());
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const input = args[0],
-      init = args[1];
-    const method = (
-      init?.method || (input instanceof Request ? input.method : "GET")
-    ).toUpperCase();
-    if (method === "POST") {
-      const url = new URL(
-        input instanceof Request ? input.url : input,
-        location.href,
+    const result = await loadReferences(
+      snapshot.chat,
+      data,
+      request,
+      controller.signal,
+    );
+    if (stale()) return;
+    if (result.presetId) {
+      const name = result.preset?.preset?.name;
+      snapshot.preset = {
+        id: result.presetId,
+        name: typeof name === "string" ? name.slice(0, 120) : "",
+      };
+    }
+    // The linked preset names every wrapper it emits. Reparse with that
+    // structure before matching source text.
+    if (result.preset)
+      snapshot.baseSpans = baseSpansFor(
+        data,
+        addMemoryLabels(presetLabelMap(result.preset), placements),
       );
-      if (url.origin === location.origin)
-        match = url.pathname.match(/^\/api\/chats\/([^/]+)\/peek-prompt$/);
+    snapshot.references = {
+      matches: matchReferences(data.messages, result.candidates),
+      partial: result.partial,
+    };
+  } catch {
+    snapshot.references = { matches: [], partial: true };
+  } finally {
+    clearTimeout(timer);
+    if (referenceController === controller) referenceController = null;
+  }
+  if (stale()) return;
+  snapshot.loading = false;
+  if (active?.snapshot === snapshot) active.finishReferences();
+}
+function wrappedFetch(...args) {
+  const forward = () => Reflect.apply(originalFetch, this, args);
+  if (!alive) return forward();
+  let match = null,
+    body;
+  try {
+    const [input, init] = args;
+    const fromRequest = input instanceof Request;
+    const method = init?.method || (fromRequest ? input.method : "GET");
+    if (method.toUpperCase() === "POST") {
+      const href = fromRequest ? input.url : String(input);
+      if (href.includes("/peek-prompt")) {
+        const url = new URL(href, location.href);
+        if (url.origin === location.origin)
+          match = url.pathname.match(/^\/api\/chats\/([^/]+)\/peek-prompt$/);
+      }
       body = init?.body;
-      if (match && input instanceof Request && body === undefined)
+      if (match && fromRequest && body === undefined)
         body = boundedJSON(input.clone()).catch(() => ({}));
     }
   } catch {}
-  if (!match) return Reflect.apply(originalFetch, this, args);
+  if (!match) return forward();
   if (active && !active.dialog.isConnected) restore();
   // Native current-context/test views keep the opening snapshot, as documented.
-  if (active) return Reflect.apply(originalFetch, this, args);
+  if (active) return forward();
   const seq = ++sequence;
   referenceController?.abort();
-  pending = null;
-  observeDialog();
+  stopWaiting();
   const before = new Set(document.querySelectorAll('[role="dialog"]'));
-  return Reflect.apply(originalFetch, this, args).then((response) => {
+  return forward().then((response) => {
     if (response.ok && alive && seq === sequence) {
       try {
-        const copy = response.clone();
-        void boundedJSON(copy)
-          .then(async (data) => {
-            if (
-              !alive ||
-              seq !== sequence ||
-              !Array.isArray(data.messages) ||
-              !data.messages.every(
-                (m) =>
-                  m &&
-                  typeof m.role === "string" &&
-                  typeof m.content === "string",
-              )
-            )
-              return;
-            const chat = decodeURIComponent(match[1]);
-            let request = {};
-            try {
-              const parsed =
-                typeof body === "string" ? JSON.parse(body) : await body;
-              if (
-                typeof parsed?.messageId === "string" &&
-                parsed.messageId.length <= 512
-              )
-                request.messageId = parsed.messageId;
-            } catch {}
-            if (!alive || seq !== sequence) return;
-            // Reuse the parse needed to decide whether source matching is useful.
-            const baseSpans =
-              data.chatMode === "roleplay" &&
-              typeof marinara.fetch === "function"
-                ? partition(data.messages)
-                : null;
-            const snapshot = {
-              chat,
-              data,
-              before,
-              baseSpans,
-              loading:
-                baseSpans?.some((s) => s.cat === 7 && s.visible) ?? false,
-            };
-            pending = snapshot;
-            attach();
-            if (snapshot.loading) {
-              const controller = new AbortController();
-              referenceController = controller;
-              const timer = setTimeout(() => controller.abort(), 8000);
-              try {
-                const result = await loadReferences(
-                  chat,
-                  data,
-                  request,
-                  controller.signal,
-                );
-                if (!alive || seq !== sequence) return;
-                const matched = matchReferences(
-                  data.messages,
-                  result.candidates,
-                );
-                snapshot.references = {
-                  matches: matched.matches,
-                  partial: result.partial || matched.limited,
-                };
-              } catch {
-                snapshot.references = { matches: [], partial: true };
-              } finally {
-                clearTimeout(timer);
-                if (referenceController === controller)
-                  referenceController = null;
-              }
-            }
-            if (!alive || seq !== sequence) return;
-            const wasLoading = snapshot.loading;
-            snapshot.loading = false;
-            if (wasLoading && active?.snapshot === snapshot)
-              active.finishReferences();
-            attach();
-          })
-          .catch(() => {});
+        void readSnapshot(response.clone(), match[1], body, before, seq).catch(
+          () => {},
+        );
       } catch {}
     }
     return response;
   });
+}
+// Give up on a window that never opened, so the page is not watched forever.
+function stopWaiting() {
+  clearTimeout(waitTimer);
+  pending = null;
+  observeDialog();
 }
 function attach() {
   if (active && !active.dialog.isConnected) restore();
@@ -2010,11 +2275,12 @@ function attach() {
       !existing.has(d) &&
       !pending.before.has(d) &&
       d.querySelector('input[type="search"]') &&
-      /Assembled Prompt|프롬프트 구성/i.test(d.textContent),
+      /Assembled Prompt|프롬프트 구성/i.test(d.firstElementChild.textContent),
   );
   if (candidates.length === 1) {
     const p = pending;
     pending = null;
+    clearTimeout(waitTimer);
     existing.add(candidates[0]);
     mount(candidates[0], p);
   }
@@ -2065,8 +2331,7 @@ const observer = new MutationObserver((records) => {
 marinara.onCleanup(() => {
   alive = false;
   referenceController?.abort();
-  pending = null;
-  observer.disconnect();
+  stopWaiting();
   restore();
   if (window.fetch === wrappedFetch) window.fetch = originalFetch;
 });
@@ -2086,7 +2351,12 @@ if (alive) {
           Number.isInteger(r.cat) &&
           r.cat >= 0 &&
           r.cat <= 8 &&
-          typeof r.chat === "string",
+          typeof r.chat === "string" &&
+          (r.preset === undefined ||
+            (typeof r.preset === "string" &&
+              r.preset.length > 0 &&
+              r.preset.length <= 512)) &&
+          (r.presetName === undefined || typeof r.presetName === "string"),
       )
       .slice(0, 1000);
   settingsReady = true;

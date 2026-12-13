@@ -5,7 +5,6 @@
   min-height: 0;
   overflow: hidden;
   color: inherit;
-  background: transparent;
   font-family: inherit;
   font-size: 0.8125rem;
   line-height: 1.5;
@@ -32,8 +31,13 @@
   overflow: visible;
 }
 [data-prompt-stats-root] .ps-body[hidden],
-[data-ps-hidden] {
+[data-prompt-stats-root]:not([data-mode="native"]) ~ * {
   display: none !important;
+}
+/* Skip layout of messages that are scrolled out of view. */
+[data-prompt-stats-root] .ps-raw pre {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 12rem;
 }
 [data-prompt-stats-root] button,
 [data-prompt-stats-root] select,
@@ -211,10 +215,6 @@
 [data-prompt-stats-root] .ps-icon-button:hover:not(:disabled),
 [data-prompt-stats-root] .ps-icon-button[aria-expanded="true"] {
   background: var(--accent);
-}
-[data-prompt-stats-root] .ps-icon-button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 [data-prompt-stats-root] .ps-item > .ps-editor {
   padding: 0 10px 6px;
