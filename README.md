@@ -2,13 +2,13 @@
 
 Marinara의 **프롬프트 구성** 창에서 요청의 원문과 토큰 통계를 확인하는 브라우저 확장입니다. 프롬프트를 프리셋, 사용자 지침, 캐릭터, 페르소나, 로어북, 기억, 최근 대화, 기타로 나누어 보여 줍니다.
 
-**확장 v1.1.0** · Marinara Engine v2.5.3에서 제작
+**확장 v1.1.6** · Marinara Engine v2.5.4에서 제작
 
 ## 설치 전 설정
 
 1. Marinara가 실행되는 컴퓨터의 `.env` 파일에 `ENABLE_EXTERNAL_EXTENSIONS=true`를 설정하고 Marinara를 다시 시작하세요. 서버를 다른 사람이 관리한다면 관리자에게 요청하세요.
 2. Marinara에서 **설정 → 고급(Advanced) → 위험 구역(Danger Zone)**을 열고 경고를 읽은 뒤 **타사 확장 가져오기 허용(Allow third-party extension imports)**을 켜세요.
-3. **설정 → Addons → External Extensions**가 표시되는지 확인하세요. [Marinara 외부 확장 설정 안내](https://github.com/Pasta-Devs/Marinara-Engine/blob/v2.5.3/docs/extending/personal-extensions.md#allow-third-party-imports)
+3. **설정 → Addons → External Extensions**가 표시되는지 확인하세요. [Marinara 외부 확장 설정 안내](https://github.com/Pasta-Devs/Marinara-Engine/blob/v2.5.4/docs/extending/personal-extensions.md#allow-third-party-imports)
 
 ## GitHub 확장 관리자로 설치
 
@@ -21,7 +21,7 @@ Marinara의 **프롬프트 구성** 창에서 요청의 원문과 토큰 통계�
 
 ## ZIP으로 직접 설치
 
-1. [v1.1.0 설치용 ZIP 다운로드](https://github.com/you2-use/Marinara-Prompt-Statistics/releases/download/v1.1.0/Prompt-Statistics.personal-extension.zip)
+1. [v1.1.6 설치용 ZIP 다운로드](https://github.com/you2-use/Marinara-Prompt-Statistics/releases/download/v1.1.6/Prompt-Statistics.personal-extension.zip)
 
 2. **설정 → Addons → External Extensions → 확장 파일 가져오기(Import Extension File)**에서 다운로드한 ZIP을 선택하세요. 압축을 풀 필요 없이 ZIP 그대로 가져옵니다.
 3. 확장의 코드와 **전체 페이지 접근** 권한을 검토한 뒤 **검토 및 실행(Review and Run)**을 누르세요.

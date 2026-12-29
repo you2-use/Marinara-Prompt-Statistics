@@ -34,7 +34,6 @@
 [data-prompt-stats-root]:not([data-mode="native"]) ~ * {
   display: none !important;
 }
-/* Skip layout of messages that are scrolled out of view. */
 [data-prompt-stats-root] .ps-raw pre {
   content-visibility: auto;
   contain-intrinsic-size: auto 12rem;
@@ -113,7 +112,8 @@
   border-radius: 7px;
   outline-offset: -2px;
 }
-[data-prompt-stats-root] .ps-palette-toggle::-webkit-details-marker {
+[data-prompt-stats-root] .ps-palette-toggle::-webkit-details-marker,
+[data-prompt-stats-root] .ps-item-heading::-webkit-details-marker {
   display: none;
 }
 [data-prompt-stats-root] .ps-palette-choices {
@@ -169,9 +169,6 @@
   padding: 8px 10px;
   font-weight: 400;
   list-style: none;
-}
-[data-prompt-stats-root] .ps-item-heading::-webkit-details-marker {
-  display: none;
 }
 [data-prompt-stats-root] .ps-item-heading::before {
   content: "›";
